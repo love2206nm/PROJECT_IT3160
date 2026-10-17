@@ -672,7 +672,7 @@ def _create_default_reasoning_llm() -> Any:
             api_key=settings.DEEPSEEK_API_KEY,
             base_url=base_url,
             temperature=0.2,
-            max_tokens=4096,
+            max_tokens=2048,
             max_retries=3,
         )
     if settings.GEMINI_API_KEY:
@@ -681,9 +681,9 @@ def _create_default_reasoning_llm() -> Any:
             model=settings.REASONING_LLM_MODEL,
             google_api_key=settings.GEMINI_API_KEY,
             temperature=0.2,
-            max_output_tokens=4096,
+            max_output_tokens=2048,
         )
-    return ChatOpenAI(model="deepseek-chat", api_key="dummy", temperature=0.2, max_tokens=4096)
+    return ChatOpenAI(model="deepseek-chat", api_key="dummy", temperature=0.2, max_tokens=2048)
 
 
 def _create_default_critic_llm() -> Any:
@@ -702,6 +702,7 @@ def _create_default_critic_llm() -> Any:
             api_key=settings.DEEPSEEK_API_KEY,
             base_url=base_url,
             temperature=0.0,
+            max_tokens=1024,
             max_retries=3,
         )
     if settings.GEMINI_API_KEY:
@@ -710,8 +711,9 @@ def _create_default_critic_llm() -> Any:
             model="gemini-1.5-flash",
             google_api_key=settings.GEMINI_API_KEY,
             temperature=0.0,
+            max_output_tokens=1024,
         )
-    return ChatOpenAI(model="deepseek-chat", api_key="dummy", temperature=0.0)
+    return ChatOpenAI(model="deepseek-chat", api_key="dummy", temperature=0.0, max_tokens=1024)
 
 
 def _infer_role_certifications_and_projects(
