@@ -72,7 +72,10 @@ class HybridIndexer:
                 torch.set_num_threads(1)
                 from sentence_transformers import SentenceTransformer
                 logger.info("Loading SentenceTransformer model '%s' on demand...", self.embedding_model_name)
-                self.embedder = SentenceTransformer(self.embedding_model_name)
+                try:
+                    self.embedder = SentenceTransformer(self.embedding_model_name, local_files_only=True)
+                except Exception:
+                    self.embedder = SentenceTransformer(self.embedding_model_name)
             except Exception as e:
                 logger.warning("Could not initialize SentenceTransformer (%s). Dense vector search will fallback.", e)
                 self.embedder = None

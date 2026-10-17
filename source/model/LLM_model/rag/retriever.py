@@ -105,6 +105,11 @@ class HierarchicalEvidenceRetriever(IEvidenceRetriever):
             soc_code,
         )
 
+        # Fast-Path: If scoped filtering already resolved <= top_k chunks, return directly in 0ms
+        if allowed_chunk_ids and len(filtered_chunks) <= top_k and filtered_chunks:
+            logger.info("Namespace filter resolved %d chunks (<= top_k). Returning directly without dense vector search.", len(filtered_chunks))
+            return filtered_chunks[:top_k]
+
         # ----------------------------------------------------------------------
         # STAGE 2: Hybrid Search (BM25 + FAISS Dense)
         # ----------------------------------------------------------------------
