@@ -3,128 +3,256 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI Career Copilot — Trợ Lý Cố Vấn Nghề Nghiệp AI</title>
-    <meta name="description" content="Chatbot thông minh tư vấn nghề nghiệp, phân tích nguy cơ tự động hóa từ CSDL O*NET, đề xuất hướng chuyển dịch an toàn và lộ trình 30-60-90 ngày.">
-    <meta name="theme-color" content="#090d16">
+    <title>Atelier Nghề Nghiệp — AI Career Copilot</title>
+    <meta name="description" content="Trợ lý cố vấn chiến lược nghề nghiệp thời đại AI dựa trên dữ liệu chuẩn O*NET, phân cụm chuyển dịch an toàn và lộ trình 30-60-90 ngày.">
+    <meta name="theme-color" content="#F6F3EC">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23C84B31' stroke-width='1.75'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 3v18M3 12h18'/%3E%3Ccircle cx='12' cy='12' r='2.5' fill='%23171614' stroke='none'/%3E%3C/svg%3E">
 
-    <!-- Google Fonts -->
+    <!-- Editorial Typography (Full Vietnamese Support) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <!-- CSS -->
-    <link rel="stylesheet" href="css/animations.css">
-    <link rel="stylesheet" href="css/style.css">
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="css/animations.css?v=20261202">
+    <link rel="stylesheet" href="css/style.css?v=20261202">
 </head>
-<body class="chatbot-app-body">
+<body class="atelier-body">
 
-    <!-- Ambient Cyber Glows -->
-    <div class="ambient-glow glow-1"></div>
-    <div class="ambient-glow glow-2"></div>
+    <!-- Subtle Archival Paper Grain -->
+    <div class="paper-grain" aria-hidden="true"></div>
 
-    <!-- Main Chat Window Wrapper -->
-    <div class="chat-app-container">
-        
-        <!-- Header -->
-        <header class="chat-app-header">
-            <div class="header-brand">
-                <div class="brand-avatar">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M12 2a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2 2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/>
-                        <rect x="4" y="8" width="16" height="12" rx="2"/>
-                    </svg>
+    <!-- Mobile Backdrop for Dossier Drawer -->
+    <div id="rail-backdrop" class="rail-backdrop hidden"></div>
+
+    <!-- Asymmetric Editorial Workspace -->
+    <div class="atelier-shell">
+
+        <!-- LEFT RAIL: CANDIDATE DOSSIER & CONTEXT -->
+        <aside id="dossier-rail" class="dossier-rail" aria-label="Hồ sơ phiên cố vấn">
+            <div class="rail-header">
+                <div class="brand-lockup">
+                    <div class="brand-emblem" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                            <circle cx="12" cy="12" r="9"/>
+                            <path d="M12 3v18M3 12h18"/>
+                            <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/>
+                        </svg>
+                    </div>
+                    <div class="brand-titles">
+                        <span class="brand-eyebrow">O*NET · COPILOT</span>
+                        <h1 class="brand-wordmark">Career Atelier</h1>
+                    </div>
                 </div>
-                <div class="brand-meta">
-                    <h1 class="brand-name">AI Career Copilot</h1>
-                    <span class="status-online"><span class="pulse-dot green"></span> Trực tuyến &bull; CSDL O*NET 2024</span>
-                </div>
-            </div>
-
-            <div class="header-actions">
-                <button id="btn-new-chat" class="btn-chat-action" title="Bắt đầu cuộc trò chuyện mới">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+                <button id="btn-close-rail" class="btn-rail-close" title="Đóng bảng hồ sơ" aria-label="Đóng bảng hồ sơ">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                        <line x1="18" y1="6" x2="6" y2="18"/>
+                        <line x1="6" y1="6" x2="18" y2="18"/>
                     </svg>
-                    <span>Cuộc trò chuyện mới</span>
                 </button>
             </div>
-        </header>
 
-        <!-- Chat Messages History Area -->
-        <main id="chat-messages" class="chat-messages-area">
-            <!-- Initial Greeting from Assistant -->
-            <div class="chat-bubble chat-assistant">
-                <div class="chat-avatar">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M12 2a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2 2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/>
-                        <rect x="4" y="8" width="16" height="12" rx="2"/>
-                    </svg>
-                </div>
-                <div class="chat-content">
-                    <p>Xin chào! Tôi là <strong>AI Career Copilot</strong> — Trợ lý Cố vấn Nghề nghiệp thông minh được tích hợp Cơ sở dữ liệu O*NET và mô hình dự báo AI.</p>
-                    <p>Bạn có thể:</p>
-                    <ul>
-                        <li>💬 <strong>Trò chuyện tự do</strong>: Đặt câu hỏi về thị trường lao động, cách thích ứng với AI hoặc xu hướng chuyển ngành.</li>
-                        <li>📎 <strong>Đính kèm file CV</strong>: Nhấn vào biểu tượng chiếc ghim bên dưới (hỗ trợ PDF/DOCX) để tôi bóc tách hồ sơ, đánh giá nguy cơ tự động hóa từ CSDL và lập lộ trình chuyển đổi 30-60-90 ngày chi tiết!</li>
-                    </ul>
-                </div>
-            </div>
-        </main>
-
-        <!-- Bottom Chat Input Dock -->
-        <footer class="chat-input-dock">
-            <div class="input-dock-container">
-                <!-- Attachment File Preview Chip (hidden by default) -->
-                <div id="attachment-preview" class="attachment-preview-chip hidden">
-                    <div class="preview-file-info">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                            <polyline points="14 2 14 8 20 8"/>
-                        </svg>
-                        <span id="attached-filename" class="attached-filename">filename.pdf</span>
+            <div class="rail-scroll">
+                <!-- Section 1: Active Candidate Dossier -->
+                <section class="rail-section">
+                    <div class="section-label">
+                        <span>01 / HỒ SƠ PHIÊN</span>
+                        <span id="dossier-status-tag" class="mono-tag">TRỐNG</span>
                     </div>
-                    <button id="btn-remove-attachment" class="btn-remove-chip" title="Hủy đính kèm file">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <line x1="18" y1="6" x2="6" y2="18"/>
-                            <line x1="6" y1="6" x2="18" y2="18"/>
-                        </svg>
-                    </button>
-                </div>
 
-                <!-- Input Controls Row -->
-                <div class="input-controls-row">
-                    <!-- Hidden File Input -->
-                    <input type="file" id="file-attachment" accept=".pdf,.docx,.txt" style="display:none">
+                    <div id="dossier-empty" class="dossier-card dossier-empty-card">
+                        <p class="dossier-empty-title">Chưa có hồ sơ CV</p>
+                        <p class="dossier-empty-desc">Đính kèm CV định dạng PDF, DOCX hoặc TXT để bóc tách năng lực và đo lường rủi ro AI.</p>
+                        <button id="btn-rail-upload" class="btn-outline-ink" type="button">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                <polyline points="17 8 12 3 7 8"/>
+                                <line x1="12" y1="3" x2="12" y2="15"/>
+                            </svg>
+                            <span>Nạp CV từ máy</span>
+                        </button>
+                    </div>
 
-                    <!-- Attach Button -->
-                    <button id="btn-attach" class="btn-dock-icon" title="Đính kèm file CV (.pdf, .docx, .txt)">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
-                        </svg>
-                    </button>
+                    <div id="dossier-active" class="dossier-card dossier-active-card hidden">
+                        <div class="dossier-identity">
+                            <div id="dossier-name" class="dossier-name">—</div>
+                            <div id="dossier-title" class="dossier-role">—</div>
+                        </div>
 
-                    <!-- Textarea -->
-                    <textarea 
-                        id="chat-input-text" 
-                        class="chat-textarea" 
-                        placeholder="Nhập câu hỏi hoặc đính kèm CV để phân tích... (Nhấn Enter để gửi)" 
-                        rows="1"
-                    ></textarea>
+                        <div class="dossier-metric-block">
+                            <div class="metric-row">
+                                <span class="metric-label">Nguy cơ Tự động hóa</span>
+                                <span id="dossier-threat-score" class="metric-value">—</span>
+                            </div>
+                            <div class="threat-meter-track">
+                                <div id="dossier-threat-fill" class="threat-meter-fill" style="width: 0%;"></div>
+                            </div>
+                            <div class="metric-meta-row">
+                                <span id="dossier-risk-level" class="risk-pill">—</span>
+                            </div>
+                        </div>
 
-                    <!-- Send Button -->
-                    <button id="btn-send" class="btn-dock-send" title="Gửi tin nhắn">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <line x1="22" y1="2" x2="11" y2="13"/>
-                            <polygon points="22 2 15 22 11 13 2 9 22 2"/>
-                        </svg>
-                    </button>
+                        <div class="dossier-target-block">
+                            <span class="metric-label">Định hướng Mục tiêu</span>
+                            <div id="dossier-target-role" class="target-role-text">Đang phân tích...</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Section 2: Quick Contextual Prompts -->
+                <section class="rail-section">
+                    <div class="section-label">
+                        <span>02 / GỢI Ý KHAI THÁC</span>
+                    </div>
+                    <div id="rail-prompts" class="rail-prompt-list"></div>
+                </section>
+            </div>
+
+            <div class="rail-footer">
+                <button id="btn-new-chat" class="btn-new-session" title="Bắt đầu cuộc trò chuyện mới" type="button">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                        <path d="M12 5v14M5 12h14"/>
+                    </svg>
+                    <span>Phiên cố vấn mới</span>
+                </button>
+                <div class="rail-colophon">
+                    <span class="status-dot"></span>
+                    <span>O*NET 867 · Hybrid RAG</span>
                 </div>
             </div>
-        </footer>
+        </aside>
 
+        <!-- RIGHT CANVAS: EDITORIAL CONVERSATION -->
+        <div id="workspace-main" class="workspace-main">
+            <!-- Top Slim Bar -->
+            <header class="canvas-topbar">
+                <div class="topbar-left">
+                    <button id="btn-toggle-rail" class="btn-rail-toggle" title="Mở hồ sơ phiên" aria-label="Mở hồ sơ phiên" type="button">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                            <rect x="3" y="4" width="18" height="16" rx="2"/>
+                            <line x1="9" y1="4" x2="9" y2="20"/>
+                        </svg>
+                    </button>
+                    <span class="topbar-edition">BIÊN BẢN CỐ VẤN CHIẾN LƯỢC</span>
+                </div>
+                <div class="topbar-right">
+                    <span id="session-badge" class="session-code">PHIÊN · —</span>
+                </div>
+            </header>
+
+            <!-- Scrollable Reading & Conversation Area -->
+            <main id="chat-messages" class="chat-messages-area">
+
+                <!-- Curated Welcome Masthead (Hidden automatically once conversation starts) -->
+                <section id="welcome-stage" class="welcome-stage">
+                    <div class="welcome-masthead">
+                        <p class="welcome-kicker">ATELIER PHÂN TÍCH NGHỀ NGHIỆP · CHUẨN O*NET</p>
+                        <h2 class="welcome-headline">
+                            Đọc vị rủi ro tự động hóa,<br/>
+                            <em>kiến tạo</em> lộ trình chuyển dịch an toàn.
+                        </h2>
+                        <p class="welcome-lead">
+                            Kết hợp chỉ số đe dọa AI thực chứng trên 867 nghề nghiệp O*NET, phân cụm kỹ năng chuyển giao và hội đồng thẩm định lộ trình 30-60-90 ngày.
+                        </p>
+                    </div>
+
+                    <!-- Drag & Drop CV Zone -->
+                    <div id="dropzone-cv" class="cv-dropzone" role="button" tabindex="0" aria-label="Kéo thả hoặc nhấn để chọn file CV">
+                        <div class="dropzone-inner">
+                            <div class="dropzone-icon" aria-hidden="true">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                    <polyline points="14 2 14 8 20 8"/>
+                                    <line x1="12" y1="18" x2="12" y2="12"/>
+                                    <polyline points="9 15 12 12 15 15"/>
+                                </svg>
+                            </div>
+                            <div class="dropzone-copy">
+                                <strong>Kéo thả hồ sơ CV vào đây hoặc nhấn để chọn tệp</strong>
+                                <span>Hỗ trợ PDF, DOCX, TXT · Bóc tách tức thì &amp; lập lộ trình cá nhân hóa</span>
+                            </div>
+                            <span class="dropzone-action">Chọn tệp</span>
+                        </div>
+                    </div>
+
+                    <!-- 3 Curated Starter Prompts -->
+                    <div class="starter-grid">
+                        <button type="button" class="starter-card" data-prompt="Ngành kế toán có nguy cơ bị AI tự động hóa cao không và 3 kỹ năng phòng thủ là gì?">
+                            <span class="starter-num">01 · THỊ TRƯỜNG O*NET</span>
+                            <span class="starter-title">Đánh giá nguy cơ AI ngành Kế toán &amp; kỹ năng phòng thủ</span>
+                        </button>
+                        <button type="button" class="starter-card" data-prompt="Mức lương trung vị của Data Engineer tại Mỹ và các kỹ năng cốt lõi theo O*NET là gì?">
+                            <span class="starter-num">02 · CHUẨN MỰC NGÀNH</span>
+                            <span class="starter-title">Tra cứu mức lương &amp; bộ kỹ năng Data Engineer</span>
+                        </button>
+                        <button type="button" class="starter-card" data-prompt="Chứng chỉ AWS Certified Solutions Architect có giá trị thế nào khi chuyển sang Cloud/DevOps?">
+                            <span class="starter-num">03 · CHIẾN LƯỢC CHỨNG CHỈ</span>
+                            <span class="starter-title">Giá trị chứng chỉ AWS khi chuyển dịch sang Cloud</span>
+                        </button>
+                    </div>
+                </section>
+
+            </main>
+
+            <!-- Drag Overlay when dragging files over workspace -->
+            <div id="drag-overlay" class="drag-overlay hidden" aria-hidden="true">
+                <div class="drag-overlay-box">
+                    <span class="mono-tag">THẢ TỆP CV</span>
+                    <p>Đính kèm hồ sơ vào phiên cố vấn hiện tại</p>
+                </div>
+            </div>
+
+            <!-- Bottom Composer Dock -->
+            <footer id="chat-input-dock" class="chat-input-dock">
+                <div class="input-dock-container">
+                    <!-- Attachment Preview Chip -->
+                    <div id="attachment-preview" class="attachment-preview-chip hidden">
+                        <div class="preview-file-info">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                <polyline points="14 2 14 8 20 8"/>
+                            </svg>
+                            <span id="attached-filename" class="attached-filename">resume.pdf</span>
+                        </div>
+                        <button id="btn-remove-attachment" class="btn-remove-chip" title="Hủy đính kèm file" type="button">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                                <line x1="18" y1="6" x2="6" y2="18"/>
+                                <line x1="6" y1="6" x2="18" y2="18"/>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <!-- Composer Row -->
+                    <div class="input-controls-row">
+                        <input type="file" id="file-attachment" accept=".pdf,.docx,.txt" style="display:none">
+
+                        <button id="btn-attach" class="btn-dock-icon" title="Đính kèm file CV (.pdf, .docx, .txt)" type="button">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                                <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+                            </svg>
+                        </button>
+
+                        <textarea
+                            id="chat-input-text"
+                            class="chat-textarea"
+                            placeholder="Hỏi về nghề nghiệp hoặc gửi CV..."
+                            rows="1"
+                        ></textarea>
+
+                        <button id="btn-send" class="btn-dock-send" title="Gửi câu hỏi" type="button">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <line x1="12" y1="19" x2="12" y2="5"/>
+                                <polyline points="5 12 12 5 19 12"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </footer>
+        </div>
     </div>
 
-    <!-- Application Script Module -->
-    <script type="module" src="js/app.js"></script>
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js" defer></script>
+    <script type="module" src="js/app.js?v=20261202"></script>
 </body>
 </html>

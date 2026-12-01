@@ -90,5 +90,21 @@ export const api = {
             if (onError) onError(err);
             else console.error('Streaming error:', err);
         }
+    },
+
+    /**
+     * Retrieves session metadata and chat history.
+     * @param {string} sessionId
+     * @returns {Promise<Object>}
+     */
+    async getSessionInfo(sessionId) {
+        try {
+            const res = await fetch(`/api/v1/copilot/session/${encodeURIComponent(sessionId)}`);
+            if (!res.ok) return null;
+            return await res.json();
+        } catch (e) {
+            console.warn('Could not fetch session info:', e);
+            return null;
+        }
     }
 };

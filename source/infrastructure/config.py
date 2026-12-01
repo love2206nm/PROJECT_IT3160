@@ -4,7 +4,7 @@ Loads environment variables and application settings using pydantic-settings.
 """
 
 from pathlib import Path
-from typing import Optional, List
+from typing import Optional, List, Union
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -29,17 +29,26 @@ class Settings(BaseSettings):
     DATA_CLEAN_DIR: Path = Field(default_factory=lambda: Path("data/clean_data"))
     MODEL_DIR: Path = Field(default_factory=lambda: Path("models"))
     FAISS_INDEX_DIR: Path = Field(default_factory=lambda: Path("models/faiss_index"))
+    RAG_EMBEDDER_DIR: Path = Field(default_factory=lambda: Path("models/embedder"))
     STATIC_DIR: Path = Field(default_factory=lambda: Path("frontend"))
 
     # LLM Providers & API Keys
     DEEPSEEK_API_KEY: Optional[str] = None
     DEEPSEEK_BASE_URL: str = "https://api.deepseek.com"
     GEMINI_API_KEY: Optional[str] = None
+    GEMINI_API_KEYS: Optional[Union[List[str], str]] = None
+    GEMINI_FALLBACK_MODELS: List[str] = Field(
+        default_factory=lambda: [
+            "gemini-flash-lite-latest",
+            "gemini-3.1-flash-lite",
+            "gemini-3.5-flash-lite",
+        ]
+    )
     OPENAI_API_KEY: Optional[str] = None
 
-    FAST_LLM_PROVIDER: str = "deepseek"  # "deepseek" | "gemini" | "openai"
-    FAST_LLM_MODEL: str = "deepseek-chat"
-    REASONING_LLM_MODEL: str = "gemini-1.5-pro"
+    FAST_LLM_PROVIDER: str = "gemini"  # "gemini" | "deepseek" | "openai"
+    FAST_LLM_MODEL: str = "gemini-flash-lite-latest"
+    REASONING_LLM_MODEL: str = "gemini-flash-lite-latest"
 
     # Hybrid Router & ML Algorithm Parameters
     ROUTER_CONFIDENCE_THRESHOLD: float = 0.90
@@ -64,10 +73,33 @@ class Settings(BaseSettings):
 
     # RAG & Copilot Parameters
     RAG_TOP_K: int = 5
-    RAG_EMBEDDING_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
+    RAG_EMBEDDING_PROVIDER: str = "local_onnx"  # "local_onnx" | "gemini"
+    RAG_EMBEDDING_MODEL: str = "Xenova/all-MiniLM-L6-v2"
+    RAG_EMBEDDING_DIM: int = 384
     RAG_RERANKER_MODEL: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
     RAG_USE_RERANKER: bool = False
     MAX_CRITIC_ITERATIONS: int = 2
+
+    @property
+    def all_gemini_keys(self) -> List[str]:
+        """Resolves list of configured Gemini API keys from single or multi-key env."""
+        keys: List[str] = []
+        if isinstance(self.GEMINI_API_KEYS, str):
+            for k in self.GEMINI_API_KEYS.split(","):
+                k_clean = k.strip()
+                if k_clean and k_clean not in keys:
+                    keys.append(k_clean)
+        elif isinstance(self.GEMINI_API_KEYS, list):
+            for k in self.GEMINI_API_KEYS:
+                k_clean = str(k).strip()
+                if k_clean and k_clean not in keys:
+                    keys.append(k_clean)
+
+        # Only fallback to GEMINI_API_KEY if no keys were provided in GEMINI_API_KEYS
+        if not keys and self.GEMINI_API_KEY and self.GEMINI_API_KEY.strip():
+            keys.append(self.GEMINI_API_KEY.strip())
+
+        return keys
 
     # Logging Parameters
     LOG_LEVEL: str = "INFO"

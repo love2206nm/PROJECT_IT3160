@@ -342,11 +342,11 @@ class OnetRepository(IOnetRepository):
             if s_soc and s_conf > conf:
                 soc_code, soc_title, conf = s_soc, s_title, s_conf
 
-        # Tier 3: Education matching
+        # Tier 3: Education matching across all academic entries
         education = getattr(profile, "education", None)
         edu_major = ""
         if isinstance(education, list) and education:
-            edu_major = str(education[0])
+            edu_major = " ".join(str(e) for e in education if e)
         elif isinstance(education, str):
             edu_major = education
         if (not soc_code or conf < 0.50) and edu_major:

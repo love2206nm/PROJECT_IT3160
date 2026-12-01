@@ -30,13 +30,19 @@ wheels/
 .installed.cfg
 *.egg
 
-# Testing & CI
+# Testing, Docs & Local Scratch
 .pytest_cache
 .coverage
 htmlcov/
 .tox/
 tests/
 scratch/
+docs/
+*.pdf
+*.docx
+
+# Local Session Cache
+data/sessions/*.json
 
 # IDE & OS Files
 .idea/

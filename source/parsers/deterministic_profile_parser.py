@@ -300,10 +300,12 @@ class DeterministicProfileParser(IProfileExtractor):
         """
         Scans document text against our comprehensive tech tool taxonomy.
         """
+        # Mask "react agent" / "react framework" (AI reasoning pattern) so it is not confused with ReactJS
+        sanitized_text = re.sub(r"\breact\s+(?:agent|framework|pattern|prompting)\b", " ", lower_text)
         found = set()
         for kw in self.TECH_SKILLS_KEYWORDS:
             pattern = r"(?<!\w)" + re.escape(kw) + r"(?!\w)"
-            if re.search(pattern, lower_text):
+            if re.search(pattern, sanitized_text):
                 found.add(kw.title() if len(kw) > 3 else kw.upper())
 
         # Sort alphabetically for consistency

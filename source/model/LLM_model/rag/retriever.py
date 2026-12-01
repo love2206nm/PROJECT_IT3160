@@ -56,11 +56,10 @@ class HierarchicalEvidenceRetriever(IEvidenceRetriever):
                 self.indexer.build_index(self.corpus_manager.all_chunks)
 
     def _get_reranker(self) -> Optional[Any]:
-        """Lazy load CrossEncoder reranker model on demand."""
-        if self.use_reranker and self.reranker is None:
+        """Lazy load CrossEncoder reranker model."""
+        if self.use_reranker and self.reranker is None and CrossEncoder is not None:
             try:
-                from sentence_transformers import CrossEncoder
-                logger.info("Initializing CrossEncoder reranker '%s' on demand...", self.reranker_model_name)
+                logger.info("Initializing CrossEncoder reranker '%s'...", self.reranker_model_name)
                 self.reranker = CrossEncoder(self.reranker_model_name)
             except Exception as e:
                 logger.warning("Failed to initialize CrossEncoder (%s). Falling back to RRF.", e)
@@ -105,16 +104,15 @@ class HierarchicalEvidenceRetriever(IEvidenceRetriever):
             soc_code,
         )
 
-        # Fast-Path: If scoped filtering already resolved <= top_k chunks, return directly in 0ms
-        if allowed_chunk_ids and len(filtered_chunks) <= top_k and filtered_chunks:
-            logger.info("Namespace filter resolved %d chunks (<= top_k). Returning directly without dense vector search.", len(filtered_chunks))
-            return filtered_chunks[:top_k]
-
         # ----------------------------------------------------------------------
         # STAGE 2: Hybrid Search (BM25 + FAISS Dense)
         # ----------------------------------------------------------------------
         sparse_scores = self.indexer.search_sparse(query, allowed_chunk_ids=allowed_chunk_ids)
-        dense_scores = self.indexer.search_dense(query, allowed_chunk_ids=allowed_chunk_ids, top_k=top_k * 3)
+        try:
+            dense_scores = self.indexer.search_dense(query, allowed_chunk_ids=allowed_chunk_ids, top_k=top_k * 3)
+        except Exception as e:
+            logger.warning("Dense FAISS search unavailable (%s), falling back to BM25 search...", e)
+            dense_scores = {}
 
         # Combine candidates using Reciprocal Rank Fusion (RRF)
         all_candidate_ids = set(sparse_scores.keys()).union(dense_scores.keys())

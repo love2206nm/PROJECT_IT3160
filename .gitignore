@@ -101,8 +101,14 @@ data_cleaned_scaled/
 !data/raw_data/job_titles.csv
 !models/*.joblib
 !models/faiss_index/**
+!models/embedder/
+!models/embedder/**
+!models/embedder/*.onnx
 
-# --- User Personal CVs & Uploaded Documents ---
+# --- User Personal CVs, Sessions & Uploaded Documents ---
 /*.pdf
 /*.docx
+data/sessions/*.json
 !tests/sample_cvs/**
+scratch/
+*.pptx

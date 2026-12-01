@@ -270,7 +270,7 @@ class AgglomerativeClusteringEngine(IClusteringEngine):
                 source_vec=item["source_vec"],
                 target_vec=item["target_vec"],
                 target_title=item["title"],
-                target_soc=item["soc_code"],
+                target_soc_code=item["soc_code"],
                 cos_sim=item["similarity_score"],
                 defense_skills=item["defense_skills"],
             )
@@ -309,7 +309,7 @@ class AgglomerativeClusteringEngine(IClusteringEngine):
         source_vec: np.ndarray,
         target_vec: np.ndarray,
         target_title: str = "",
-        target_soc: str = "",
+        target_soc_code: str = "",
         cos_sim: float = 0.5,
         defense_skills: Optional[List[str]] = None,
     ) -> SkillGap:
@@ -346,7 +346,7 @@ class AgglomerativeClusteringEngine(IClusteringEngine):
 
         return SkillGap(
             target_role_title=target_title,
-            target_soc_code=target_soc,
+            target_soc_code=target_soc_code,
             strengths=transferable_skills[:10],
             missing_skills=missing_skills,
             defense_skills=defense_skills or [],

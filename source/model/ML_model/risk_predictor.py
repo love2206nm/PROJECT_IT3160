@@ -11,8 +11,8 @@ from typing import List, Dict, Any, Optional, Tuple
 import numpy as np
 import pandas as pd
 import joblib
+import xgboost as xgb
 from xgboost import XGBRegressor
-import shap
 
 from source.domain.interfaces.ml_models import IRiskPredictor
 from source.domain.entities.candidate import CandidateProfile
@@ -47,7 +47,6 @@ class XGBoostRiskPredictor(IRiskPredictor):
         self.model_path = model_path or (settings.MODEL_DIR / "xgb_risk_model.joblib")
 
         self.model: Optional[XGBRegressor] = None
-        self.explainer: Optional[shap.TreeExplainer] = None
         self.feature_names: List[str] = []
         self.feature_means: Dict[str, float] = {}
         self.expected_value: float = 23.06
@@ -110,10 +109,6 @@ class XGBoostRiskPredictor(IRiskPredictor):
         )
         self.model.fit(X.values, y)
 
-        # 3. Initialize SHAP TreeExplainer
-        logger.info("Initializing SHAP TreeExplainer on fitted XGBoost model...")
-        self.explainer = shap.TreeExplainer(self.model)
-
         self.is_fitted = True
         elapsed_ms = (time.perf_counter() - start_time) * 1000
 
@@ -153,8 +148,10 @@ class XGBoostRiskPredictor(IRiskPredictor):
         raw_pred = float(self.model.predict(vector.reshape(1, -1))[0])
         threat_score = round(float(np.clip(raw_pred, 0.0, 100.0)), 2)
 
-        # 3. Compute SHAP Values for Explainability
-        shap_values = self.explainer(vector.reshape(1, -1)).values[0]
+        # 3. Compute SHAP Values via Native XGBoost C++ Booster (Zero SHAP library dependency)
+        dmat = xgb.DMatrix(vector.reshape(1, -1), feature_names=self.feature_names)
+        contribs = self.model.get_booster().predict(dmat, pred_contribs=True)[0]
+        shap_values = contribs[:-1]
 
         # Sort feature indices by SHAP values
         # Positive SHAP: Increases threat score (Vulnerability)
@@ -318,9 +315,6 @@ class XGBoostRiskPredictor(IRiskPredictor):
         self.feature_names = payload["feature_names"]
         self.feature_means = payload["feature_means"]
         self.expected_value = payload.get("expected_value", 23.06)
-
-        # Re-initialize SHAP TreeExplainer
-        self.explainer = shap.TreeExplainer(self.model)
         self.is_fitted = True
 
         logger.info(

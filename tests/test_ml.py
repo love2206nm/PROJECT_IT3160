@@ -136,7 +136,7 @@ def test_risk_predictor_fit_and_predict(sample_candidate_profile: CandidateProfi
 
     assert predictor.is_fitted
     assert len(predictor.feature_names) == 76
-    assert predictor.explainer is not None
+    assert predictor.model.get_booster() is not None
 
     risk = predictor.predict_risk(sample_candidate_profile)
 

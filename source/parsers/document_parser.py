@@ -9,7 +9,17 @@ Implements IDocumentParser protocol:
 
 from pathlib import Path
 from typing import List, Tuple
-import pymupdf
+
+try:
+    import pymupdf
+except Exception:
+    pymupdf = None
+
+try:
+    import pypdf
+except Exception:
+    pypdf = None
+
 import docx
 import docx2txt
 
@@ -150,9 +160,37 @@ class DocumentParser(IDocumentParser):
     def _extract_pdf(self, path: Path) -> str:
         """
         Extracts text from PDF preserving multi-column and hybrid banner layout structure.
-        Uses geometric bounding boxes (x0, y0, x1, y1) to detect parallel columns and
-        read top header banners, left/right columns, and footers in natural reading order.
+        Uses geometric bounding boxes via PyMuPDF when available, or robust pypdf as fallback.
         """
+        if pymupdf is not None:
+            try:
+                return self._extract_pdf_pymupdf(path)
+            except Exception as e:
+                logger.warning("PyMuPDF parsing failed (%s), attempting pypdf fallback...", e)
+
+        if pypdf is not None:
+            return self._extract_pdf_pypdf(path)
+
+        raise CVExtractionError(
+            f"No PDF parser engine available (neither PyMuPDF nor pypdf) for '{path.name}'."
+        )
+
+    def _extract_pdf_pypdf(self, path: Path) -> str:
+        """Pure-Python PDF text extraction using pypdf."""
+        try:
+            reader = pypdf.PdfReader(str(path))
+            if len(reader.pages) == 0:
+                raise CVExtractionError(f"PDF document has 0 pages: '{path.name}'")
+            extracted = [p.extract_text().strip() for p in reader.pages if p.extract_text()]
+            if extracted:
+                return "\n\n--- PAGE BREAK ---\n\n".join(extracted)
+            raise CVExtractionError(f"PDF contains no extractable text: '{path.name}'")
+        except Exception as e:
+            logger.error("pypdf extraction failed for '%s': %s", path.name, e)
+            raise CVExtractionError(f"Failed to extract text from PDF '{path.name}': {e}") from e
+
+    def _extract_pdf_pymupdf(self, path: Path) -> str:
+        """PyMuPDF geometric layout-aware PDF extraction."""
         doc = pymupdf.open(path)
         if len(doc) == 0:
             doc.close()
@@ -162,19 +200,13 @@ class DocumentParser(IDocumentParser):
 
         for page_idx, page in enumerate(doc):
             pw = page.rect.width
-            # Extract text blocks: tuple (x0, y0, x1, y1, text, block_no, block_type)
-            # block_type 0 = text, 1 = image
             raw_blocks = [b for b in page.get_text("blocks") if b[6] == 0 and b[4].strip()]
-
             if not raw_blocks:
                 continue
 
-            # Calculate horizontal centers for each block
-            # Identify approximate page midline (default to 0.5 * pw or median of centers)
             centers = [(b[0] + b[2]) / 2.0 for b in raw_blocks]
             mid_x = pw / 2.0
 
-            # Detect if there are parallel blocks across the midline (true multi-column zone)
             parallel_pairs = []
             for i in range(len(raw_blocks)):
                 b_i = raw_blocks[i]
@@ -182,24 +214,17 @@ class DocumentParser(IDocumentParser):
                 for j in range(i + 1, len(raw_blocks)):
                     b_j = raw_blocks[j]
                     c_j = (b_j[0] + b_j[2]) / 2.0
-
-                    # Check if one is on the left and the other on the right
                     is_cross_mid = (c_i < mid_x and c_j >= mid_x) or (c_j < mid_x and c_i >= mid_x)
-                    # Check vertical overlap
                     y_overlap = max(b_i[1], b_j[1]) < min(b_i[3], b_j[3])
-
                     if is_cross_mid and y_overlap:
                         parallel_pairs.append((b_i, b_j))
 
-            # Case A: If no parallel cross-column blocks exist, treat as 1-column linear page
             if not parallel_pairs:
                 sorted_blocks = sorted(raw_blocks, key=lambda b: (round(b[1], 1), round(b[0], 1)))
                 page_text = "\n\n".join(b[4].strip() for b in sorted_blocks if b[4].strip())
                 page_texts.append(page_text)
                 continue
 
-            # Case B: Multi-column layout with possible Top/Bottom full-width banners
-            # Find the vertical span of the 2-column body
             col_zone_top = min(min(b_i[1], b_j[1]) for b_i, b_j in parallel_pairs)
             col_zone_bottom = max(max(b_i[3], b_j[3]) for b_i, b_j in parallel_pairs)
 
@@ -210,26 +235,20 @@ class DocumentParser(IDocumentParser):
 
             for b in raw_blocks:
                 c_x = (b[0] + b[2]) / 2.0
-                # Top Banner: blocks positioned strictly above the parallel column zone
                 if b[3] <= col_zone_top + 5.0:
                     top_banner.append(b)
-                # Bottom Banner: blocks positioned strictly below the parallel column zone
                 elif b[1] >= col_zone_bottom - 5.0:
                     bottom_banner.append(b)
-                # Middle Column Zone: partition into Left vs Right
                 elif c_x < mid_x:
                     col_left.append(b)
                 else:
                     col_right.append(b)
 
-            # Sort each section top-to-bottom
             top_sorted = sorted(top_banner, key=lambda b: (round(b[1], 1), round(b[0], 1)))
             bottom_sorted = sorted(bottom_banner, key=lambda b: (round(b[1], 1), round(b[0], 1)))
             col_left_sorted = sorted(col_left, key=lambda b: b[1])
             col_right_sorted = sorted(col_right, key=lambda b: b[1])
 
-            # Assemble natural reading sequence:
-            # Top Header Banner -> Left Column (Skills/Sidebar) -> Right Column (Experience/Main) -> Bottom Footer
             ordered_blocks = []
             ordered_blocks.extend(top_sorted)
             ordered_blocks.extend(col_left_sorted)

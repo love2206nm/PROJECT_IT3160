@@ -93,6 +93,8 @@ def test_hybrid_indexer_sparse_and_dense_search(hybrid_indexer: HybridIndexer):
     """Verify both BM25 sparse search and FAISS dense search return positive scores."""
     assert hybrid_indexer.is_indexed
     assert hybrid_indexer.faiss_index.ntotal == 2601
+    assert hybrid_indexer.faiss_index.d == 384
+    assert hybrid_indexer._dense_compatible is True
 
     # BM25 test
     sparse_res = hybrid_indexer.search_sparse("Python machine learning")

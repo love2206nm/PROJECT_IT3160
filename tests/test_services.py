@@ -65,6 +65,9 @@ class MockStructuredLLM:
             return res
         return AIMessage(content="Focused roadmap advice on Phase 1 defense skills.")
 
+    def stream(self, messages: Any):
+        yield self.invoke(messages)
+
 
 def create_mock_candidate() -> CandidateProfile:
     return CandidateProfile(
@@ -315,12 +318,17 @@ def test_copilot_service() -> Tuple[CVAnalysisService, CopilotRoadmap]:
         interrupt_before=["human_review_node"],
     )
 
+    mock_chat_llm = MockStructuredLLM([
+        AIMessage(content="Focus on your Phase 1 AWS certification and defense skills.")
+    ])
     service = CVAnalysisService(
         onet_repo=mock_onet_repo,
         career_service=mock_career_service,
         copilot_graph=test_graph,
         checkpointer=memory,
         evidence_retriever=mock_retriever,
+        fast_llm=mock_chat_llm,
+        reasoning_llm=mock_chat_llm,
     )
     return service, mock_roadmap
 

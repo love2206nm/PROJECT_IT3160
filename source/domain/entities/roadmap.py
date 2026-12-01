@@ -8,32 +8,32 @@ class RoadmapPhase(BaseModel):
     """
     phase_name: str = Field(
         ...,
-        description="Name of transition phase (e.g., 'Phase 1: 30 Days - Defensive Foundation', 'Phase 2: 60 Days - Deepening', 'Phase 3: 90 Days - Mastery')"
+        description="Tên giai đoạn bằng tiếng Việt (VD: 'Giai đoạn 1: 30 ngày - Nền tảng phòng thủ', 'Giai đoạn 2: 60 ngày - Thực chiến chuyên sâu', 'Giai đoạn 3: 90 ngày - Hoàn thiện Portfolio')"
     )
     duration_days: int = Field(
         default=30,
         ge=1,
-        description="Duration allocated for this phase in days"
+        description="Số ngày thực hiện giai đoạn này"
     )
     objective: str = Field(
         ...,
-        description="Primary strategic milestone and goal to achieve within this timeframe"
+        description="Mục tiêu chiến lược trọng tâm của giai đoạn viết bằng tiếng Việt"
     )
     action_items: List[str] = Field(
         default_factory=list,
-        description="Actionable, concrete weekly tasks and milestones"
+        description="Danh sách hành động cụ thể hàng tuần viết bằng tiếng Việt"
     )
     recommended_certifications: List[str] = Field(
         default_factory=list,
-        description="Authoritative, industry-recognized certificates relevant to the target role"
+        description="Danh sách chứng chỉ quốc tế uy tín phù hợp với vai trò mục tiêu (giữ nguyên tên chuẩn quốc tế)"
     )
     target_skills: List[str] = Field(
         default_factory=list,
-        description="Specific AI defense skills focused during this phase"
+        description="Các kỹ năng phòng thủ AI trọng tâm trong giai đoạn này"
     )
     practical_projects: List[str] = Field(
         default_factory=list,
-        description="Hands-on portfolio projects demonstrating applied mastery"
+        description="Mô tả các dự án thực chiến xây dựng Portfolio viết bằng tiếng Việt"
     )
 
     model_config = ConfigDict(
@@ -57,28 +57,28 @@ class CopilotRoadmap(BaseModel):
     )
     executive_summary: str = Field(
         ...,
-        description="High-level strategic narrative explaining the career defense rationale"
+        description="Bản tóm tắt chiến lược định hướng nghề nghiệp bằng tiếng Việt, giải thích lý do an toàn trước AI"
     )
     phases: List[RoadmapPhase] = Field(
         default_factory=list,
-        description="Structured transition milestones (30 Days, 60 Days, 90 Days)"
+        description="Các mốc lộ trình 30, 60, 90 ngày viết bằng tiếng Việt"
     )
     defense_skills_breakdown: List[str] = Field(
         default_factory=list,
-        description="Key AI defense competencies cultivated throughout this roadmap"
+        description="Các năng lực phòng thủ AI cốt lõi được bồi đắp qua lộ trình"
     )
     mermaid_chart: str = Field(
         default="",
-        description="Valid Mermaid flowchart/gantt syntax for visual diagram rendering on frontend"
+        description="Cú pháp Mermaid flowchart/gantt hợp lệ (dùng nhãn tiếng Việt không chứa ký tự đặc biệt làm lỗi syntax)"
     )
     estimated_completion_months: int = Field(
         default=3,
         ge=1,
-        description="Estimated timeline to achieve career transition readiness in months"
+        description="Thời gian ước tính hoàn thành lộ trình (tháng)"
     )
     disclaimer: str = Field(
-        default="This roadmap is generated with evidence-grounded AI intelligence based on O*NET benchmark standards. Real outcomes depend on candidate execution and labor market dynamics.",
-        description="Advisory disclaimer and guidance notice"
+        default="Lộ trình này được xây dựng dựa trên chuẩn dữ liệu O*NET và phân tích AI. Kết quả thực tế phụ thuộc vào quá trình thực hành của ứng viên và biến động thị trường lao động.",
+        description="Lưu ý khuyến nghị cố vấn bằng tiếng Việt"
     )
 
     model_config = ConfigDict(

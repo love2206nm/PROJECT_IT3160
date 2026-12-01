@@ -1,12 +1,12 @@
 """
 Hybrid Indexer for O*NET RAG Engine.
 Combines Sparse BM25Okapi (exact keyword/tool match) and Dense FAISS (semantic embedding)
-with support for persistence in models/faiss_index/.
+using a bundled local Quantized INT8 ONNX all-MiniLM-L6-v2 embedder (zero PyTorch, zero external API).
 """
 
 from pathlib import Path
 import re
-from typing import List, Dict, Any, Optional, Tuple, Set
+from typing import List, Dict, Any, Optional, Set
 import numpy as np
 import joblib
 
@@ -20,8 +20,7 @@ try:
 except ImportError:
     BM25Okapi = None
 
-SentenceTransformer = None
-
+from source.model.LLM_model.rag.local_onnx_embedder import LocalOnnxEmbedder
 from source.infrastructure.config import settings
 from source.infrastructure.logger import get_logger
 
@@ -34,56 +33,61 @@ def simple_tokenize(text: str) -> List[str]:
     Preserves specialized tokens like C++, C#, .NET, Python-3, and removes punctuation.
     """
     text = text.lower()
-    # Normalize special programming language tokens
     text = text.replace("c++", "cpp").replace("c#", "csharp").replace(".net", "dotnet")
     tokens = re.findall(r"\b[a-zA-Z0-9_\-\./]+\b", text)
     return tokens
 
 
+def l2_normalize(matrix: np.ndarray) -> np.ndarray:
+    """Applies L2 unit-norm normalization for Cosine similarity via FAISS IndexFlatIP."""
+    norms = np.linalg.norm(matrix, axis=1, keepdims=True)
+    norms[norms == 0] = 1.0
+    return (matrix / norms).astype(np.float32)
+
+
 class HybridIndexer:
     """
     Manages both Sparse (BM25) and Dense (FAISS) indices over the 2,601 micro-chunks.
-    Supports in-memory querying and on-disk serialization.
+    Uses bundled local ONNX dense embeddings for 100% offline, low-RAM execution.
     """
 
     def __init__(
         self,
         embedding_model_name: Optional[str] = None,
         index_dir: Optional[Path] = None,
+        dimension: Optional[int] = None,
+        embedder_dir: Optional[Path] = None,
     ) -> None:
         self.embedding_model_name = (
             embedding_model_name or settings.RAG_EMBEDDING_MODEL
         )
         self.index_dir = index_dir or settings.FAISS_INDEX_DIR
+        self.embedder_dir = embedder_dir or settings.RAG_EMBEDDER_DIR
+        self.dimension = dimension or settings.RAG_EMBEDDING_DIM
 
-        self.embedder: Optional[Any] = None
+        self.embedder: Optional[LocalOnnxEmbedder] = None
         self.faiss_index: Optional[Any] = None
         self.bm25_index: Optional[Any] = None
 
         self.chunk_ids: List[str] = []
         self.chunk_id_to_idx: Dict[str, int] = {}
         self.is_indexed: bool = False
+        self._dense_compatible: bool = True
 
-    def _get_embedder(self) -> Any:
-        """Lazy load SentenceTransformer embedder with single-thread CPU memory optimization."""
+    def _get_embedder(self) -> Optional[LocalOnnxEmbedder]:
+        """Lazy-loads local ONNX embedder on demand."""
         if self.embedder is None:
             try:
-                import torch
-                torch.set_num_threads(1)
-                from sentence_transformers import SentenceTransformer
-                logger.info("Loading SentenceTransformer model '%s' on demand...", self.embedding_model_name)
-                try:
-                    self.embedder = SentenceTransformer(self.embedding_model_name, local_files_only=True)
-                except Exception:
-                    self.embedder = SentenceTransformer(self.embedding_model_name)
+                self.embedder = LocalOnnxEmbedder(model_dir=self.embedder_dir)
             except Exception as e:
-                logger.warning("Could not initialize SentenceTransformer (%s). Dense vector search will fallback.", e)
+                logger.warning("Could not initialize LocalOnnxEmbedder (%s).", e)
                 self.embedder = None
         return self.embedder
 
     def build_index(self, chunks: List[Dict[str, Any]]) -> None:
         """
-        Builds both BM25 and FAISS dense indices over the provided chunks.
+        Builds both BM25 and FAISS dense indices over the provided chunks
+        using the local ONNX embedder (100% offline).
         """
         if not chunks:
             raise ValueError("Cannot build index on empty chunk list.")
@@ -102,26 +106,31 @@ class HybridIndexer:
         self.bm25_index = BM25Okapi(tokenized_corpus)
         logger.info("Sparse BM25Okapi index built successfully.")
 
-        # 2. Build Dense FAISS Index
+        # 2. Build Dense FAISS Index via Local ONNX Embedder
         if faiss is None:
             raise ImportError("faiss-cpu is required. Install with 'pip install faiss-cpu'.")
 
         embedder = self._get_embedder()
-        logger.info("Generating dense embeddings for %d texts...", len(corpus_texts))
-        embeddings = embedder.encode(
-            corpus_texts,
-            batch_size=64,
-            show_progress_bar=False,
-            convert_to_numpy=True,
-            normalize_embeddings=True,  # Crucial for Cosine similarity via Inner Product
-        ).astype(np.float32)
+        if embedder is None:
+            raise RuntimeError("LocalOnnxEmbedder is unavailable for building FAISS index.")
 
-        dimension = embeddings.shape[1]
-        self.faiss_index = faiss.IndexFlatIP(dimension)
-        self.faiss_index.add(embeddings)
+        logger.info("Generating 384-dim ONNX dense embeddings for %d chunks...", len(corpus_texts))
+        embeddings_np = embedder.encode(corpus_texts, batch_size=32)
+        if embeddings_np.ndim != 2 or embeddings_np.shape[0] != len(chunks):
+            raise RuntimeError(
+                f"Unexpected embedding matrix shape {embeddings_np.shape} for {len(chunks)} chunks."
+            )
+        normalized_embeddings = l2_normalize(embeddings_np)
+
+        actual_dim = normalized_embeddings.shape[1]
+        self.dimension = actual_dim
+        self.faiss_index = faiss.IndexFlatIP(actual_dim)
+        self.faiss_index.add(normalized_embeddings)
+        self._dense_compatible = True
+
         logger.info(
             "Dense FAISS IndexFlatIP (dim=%d, count=%d) built successfully.",
-            dimension,
+            actual_dim,
             self.faiss_index.ntotal,
         )
 
@@ -145,6 +154,7 @@ class HybridIndexer:
             "bm25_index": self.bm25_index,
             "chunk_ids": self.chunk_ids,
             "embedding_model_name": self.embedding_model_name,
+            "dimension": self.dimension,
         }
         logger.info("Saving BM25 and chunk metadata to '%s'...", meta_file)
         joblib.dump(metadata_payload, meta_file)
@@ -171,21 +181,23 @@ class HybridIndexer:
         self.bm25_index = payload["bm25_index"]
         self.chunk_ids = payload["chunk_ids"]
         self.chunk_id_to_idx = {cid: idx for idx, cid in enumerate(self.chunk_ids)}
-        self.embedding_model_name = payload.get("embedding_model_name", self.embedding_model_name)
+        self.embedding_model_name = payload.get("embedding_model_name") or settings.RAG_EMBEDDING_MODEL
+        self.dimension = payload.get("dimension", self.faiss_index.d)
+        self._dense_compatible = self.faiss_index.d == settings.RAG_EMBEDDING_DIM
 
         self.is_indexed = True
         logger.info(
-            "Hybrid Index loaded successfully (%d chunks, FAISS total=%d).",
+            "Hybrid Index loaded successfully (%d chunks, FAISS total=%d, dim=%d, dense_compatible=%s).",
             len(self.chunk_ids),
             self.faiss_index.ntotal,
+            self.dimension,
+            self._dense_compatible,
         )
 
     def search_sparse(
         self, query: str, allowed_chunk_ids: Optional[Set[str]] = None
     ) -> Dict[str, float]:
-        """
-        Queries BM25 index and returns {chunk_id: score} dict for allowed chunks.
-        """
+        """Queries BM25 index and returns {chunk_id: score} dict for allowed chunks."""
         if self.bm25_index is None:
             raise RuntimeError("BM25 index not initialized.")
 
@@ -208,9 +220,10 @@ class HybridIndexer:
     def search_dense(
         self, query: str, allowed_chunk_ids: Optional[Set[str]] = None, top_k: int = 50
     ) -> Dict[str, float]:
-        """
-        Queries FAISS dense index and returns {chunk_id: cosine_sim} dict for allowed chunks.
-        """
+        """Queries FAISS dense index via local ONNX embedder and returns {chunk_id: cosine_sim} dict."""
+        if not getattr(self, "_dense_compatible", True):
+            return {}
+
         if self.faiss_index is None:
             raise RuntimeError("FAISS index not initialized.")
 
@@ -218,12 +231,15 @@ class HybridIndexer:
         if embedder is None:
             return {}
 
-        query_vec = embedder.encode(
-            [query], convert_to_numpy=True, normalize_embeddings=True
-        ).astype(np.float32)
+        query_vec = embedder.encode([query])
+        if query_vec.shape[1] != self.faiss_index.d:
+            logger.warning(
+                "Query vector dim %d does not match FAISS dim %d. Skipping dense search.",
+                query_vec.shape[1],
+                self.faiss_index.d,
+            )
+            return {}
 
-        # Retrieve top candidates from FAISS
-        # When allowed_chunk_ids is restricted, search with larger k then filter
         search_k = min(len(self.chunk_ids), max(top_k * 3, 100))
         sims, indices = self.faiss_index.search(query_vec, search_k)
 

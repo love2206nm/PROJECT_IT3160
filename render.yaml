@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: ai-career-copilot
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: LOG_LEVEL
+        value: INFO
+      - key: FAST_LLM_PROVIDER
+        value: gemini
+      - key: FAST_LLM_MODEL
+        value: gemini-flash-lite-latest
+      - key: REASONING_LLM_MODEL
+        value: gemini-flash-lite-latest
+      - key: RAG_EMBEDDING_PROVIDER
+        value: local_onnx
+      - key: RAG_EMBEDDING_MODEL
+        value: Xenova/all-MiniLM-L6-v2
+      - key: RAG_EMBEDDING_DIM
+        value: "384"
+      - key: RAG_USE_RERANKER
+        value: "false"
+      - key: ROUTER_CONFIDENCE_THRESHOLD
+        value: "0.90"
+      - key: CLUSTERING_N_CLUSTERS
+        value: "12"
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: GEMINI_API_KEYS
+        sync: false

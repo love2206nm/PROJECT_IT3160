@@ -1,6 +1,6 @@
 """
 CLI Training & Build Pipeline for Hierarchical Aspect-Based RAG Index.
-Embeds 2,601 micro-chunks via SentenceTransformer, builds FAISS IndexFlatIP & BM25Okapi,
+Embeds 2,601 micro-chunks via bundled local ONNX all-MiniLM-L6-v2, builds FAISS IndexFlatIP & BM25Okapi,
 and serializes artifacts to models/faiss_index/.
 Zero print statements - 100% structured logging.
 """
@@ -93,7 +93,7 @@ def main() -> None:
         "--model-name",
         type=str,
         default=settings.RAG_EMBEDDING_MODEL,
-        help="SentenceTransformer model name for dense vector embeddings",
+        help="Local ONNX embedding model identifier for dense vector embeddings",
     )
 
     args = parser.parse_args()

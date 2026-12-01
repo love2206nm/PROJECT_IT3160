@@ -38,6 +38,7 @@ from source.model.LLM_model.copilot.prompts import (
     CriticScores,
     LLMSocSuggestion,
 )
+from source.infrastructure.llm.rotator import global_rotator, extract_content_text
 from source.infrastructure.config import settings
 from source.infrastructure.logger import get_logger
 
@@ -463,16 +464,34 @@ def critic_evaluator_node(
             "critic_review": {"approved": False, "feedback": "Roadmap empty", "scores": {"feasibility": 0.0, "grounding": 0.0, "hallucination_free": 0.0}},
         }
 
-    critic_prompt = f"""EVALUATE THIS CAREER ROADMAP:
-Target Role: {roadmap.target_role} (SOC: {roadmap.target_soc_code})
-Candidate Current Title: {candidate.current_title if candidate else 'Unknown'}
-Candidate Experience: {candidate.years_of_experience if candidate else 0} years
+    evidences = state.get("grounding_evidence", [])
+    evidence_text = (
+        "\n".join(
+            [
+                f"- [O*NET {e.get('soc_code', '')} / {e.get('aspect', 'Task')}] {e.get('content', e.get('text', ''))[:180]}"
+                for e in evidences[:3]
+            ]
+        )
+        if evidences
+        else "O*NET standard tasks & baseline skills catalog"
+    )
 
-ROADMAP PHASES:
-{chr(10).join([f'Phase {p.phase_name}: {p.objective} | Actions: {len(p.action_items)} | Certs: {p.recommended_certifications}' for p in roadmap.phases])}
+    critic_prompt = f"""THẨM ĐỊNH LỘ TRÌNH NGHỀ NGHIỆP SAU:
+Vai trò mục tiêu: {roadmap.target_role} (SOC: {roadmap.target_soc_code})
+Chức danh ứng viên: {candidate.current_title if candidate else 'Chưa xác định'}
+Kinh nghiệm: {candidate.years_of_experience if candidate else 0} năm
 
-DEFENSE SKILLS: {roadmap.defense_skills_breakdown}
-TARGET SKILL GAP TO ADDRESS: {skill_gap.missing_skills if skill_gap else []}
+DẪN CHỨNG O*NET ĐÃ TRUY XUẤT:
+{evidence_text}
+
+TÓM TẮT CHIẾN LƯỢC (executive_summary):
+{roadmap.executive_summary}
+
+CÁC GIAI ĐOẠN LỘ TRÌNH:
+{chr(10).join([f'- {p.phase_name}: {p.objective} | Số hành động: {len(p.action_items)} | Chứng chỉ: {p.recommended_certifications}' for p in roadmap.phases])}
+
+KỸ NĂNG PHÒNG THỦ: {roadmap.defense_skills_breakdown}
+KHOẢNG TRỐNG KỸ NĂNG CẦN LẤP: {skill_gap.missing_skills if skill_gap else []}
 """
 
     llm = critic_llm or _create_default_critic_llm()
@@ -584,13 +603,25 @@ def interactive_copilot_node(
     skill_gap = state.get("skill_gap")
     target_soc = skill_gap.target_soc_code if skill_gap else (state.get("matched_soc_code") or "")
 
-    # Dynamic Re-RAG retrieval for user question
+    # Dynamic Re-RAG retrieval for user question (with global fallback if scoped search is sparse)
     evidence_retriever = retriever or _get_default_evidence_retriever()
     fresh_chunks = evidence_retriever.retrieve_evidence(
         query=last_user_message,
         soc_code=target_soc if target_soc else None,
         top_k=3,
     )
+    if len(fresh_chunks) < 2 and target_soc:
+        global_chunks = evidence_retriever.retrieve_evidence(
+            query=last_user_message,
+            soc_code=None,
+            top_k=3,
+        )
+        seen_ids = {c.get("chunk_id") for c in fresh_chunks}
+        for gc in global_chunks:
+            if gc.get("chunk_id") not in seen_ids:
+                fresh_chunks.append(gc)
+                seen_ids.add(gc.get("chunk_id"))
+        fresh_chunks = fresh_chunks[:3]
 
     evidence_context = "\n".join([f"- [O*NET {c.get('soc_code', target_soc)} / {c.get('aspect', 'General')}]: {c.get('content', '')[:200]}" for c in fresh_chunks])
 
@@ -627,37 +658,14 @@ RE-RETRIEVED FACTUAL O*NET EVIDENCE:
 # ==============================================================================
 
 def _create_default_fast_llm() -> Any:
-    """Creates configured Fast Streaming LLM (DeepSeek Chat / Gemini Flash) with max_tokens=2048 for low latency without truncation."""
-    from langchain_openai import ChatOpenAI
-    if settings.DEEPSEEK_API_KEY and (settings.FAST_LLM_PROVIDER == "deepseek" or not settings.GEMINI_API_KEY):
-        base_url = settings.DEEPSEEK_BASE_URL
-        model = settings.FAST_LLM_MODEL
-        if settings.DEEPSEEK_API_KEY.startswith("sk-or-v1-"):
-            if "api.deepseek.com" in base_url:
-                base_url = "https://openrouter.ai/api/v1"
-            if model == "deepseek-chat":
-                model = "deepseek/deepseek-chat"
-        return ChatOpenAI(
-            model=model,
-            api_key=settings.DEEPSEEK_API_KEY,
-            base_url=base_url,
+    """Creates configured Fast Streaming LLM with multi-key rotation and model cascading support."""
+    if settings.FAST_LLM_PROVIDER == "gemini" or settings.all_gemini_keys:
+        return global_rotator.create_chat_llm(
+            preferred_model=settings.FAST_LLM_MODEL,
             temperature=0.2,
-            max_tokens=2048,
-            max_retries=2,
+            max_tokens=4096,
         )
-    if settings.GEMINI_API_KEY:
-        from langchain_google_genai import ChatGoogleGenerativeAI
-        return ChatGoogleGenerativeAI(
-            model="gemini-1.5-flash",
-            google_api_key=settings.GEMINI_API_KEY,
-            temperature=0.2,
-            max_output_tokens=2048,
-        )
-    return ChatOpenAI(model="deepseek-chat", api_key="dummy", temperature=0.2, max_tokens=2048)
 
-
-def _create_default_reasoning_llm() -> Any:
-    """Creates configured Reasoning LLM (DeepSeek / Gemini Pro) with temperature=0.2 and max_tokens=4096."""
     from langchain_openai import ChatOpenAI
     if settings.DEEPSEEK_API_KEY:
         base_url = settings.DEEPSEEK_BASE_URL
@@ -672,22 +680,52 @@ def _create_default_reasoning_llm() -> Any:
             api_key=settings.DEEPSEEK_API_KEY,
             base_url=base_url,
             temperature=0.2,
-            max_tokens=2048,
-            max_retries=3,
+            max_tokens=4096,
+            max_retries=2,
+            timeout=45.0,
         )
-    if settings.GEMINI_API_KEY:
-        from langchain_google_genai import ChatGoogleGenerativeAI
-        return ChatGoogleGenerativeAI(
-            model=settings.REASONING_LLM_MODEL,
-            google_api_key=settings.GEMINI_API_KEY,
+    return ChatOpenAI(model="deepseek-chat", api_key="dummy", temperature=0.2, max_tokens=4096)
+
+
+def _create_default_reasoning_llm() -> Any:
+    """Creates configured Reasoning LLM with multi-key rotation and model cascading support."""
+    if settings.FAST_LLM_PROVIDER == "gemini" or settings.all_gemini_keys:
+        return global_rotator.create_chat_llm(
+            preferred_model=settings.REASONING_LLM_MODEL,
             temperature=0.2,
-            max_output_tokens=2048,
+            max_tokens=4096,
         )
-    return ChatOpenAI(model="deepseek-chat", api_key="dummy", temperature=0.2, max_tokens=2048)
+
+    from langchain_openai import ChatOpenAI
+    if settings.DEEPSEEK_API_KEY:
+        base_url = settings.DEEPSEEK_BASE_URL
+        model = settings.FAST_LLM_MODEL
+        if settings.DEEPSEEK_API_KEY.startswith("sk-or-v1-"):
+            if "api.deepseek.com" in base_url:
+                base_url = "https://openrouter.ai/api/v1"
+            if model == "deepseek-chat":
+                model = "deepseek/deepseek-chat"
+        return ChatOpenAI(
+            model=model,
+            api_key=settings.DEEPSEEK_API_KEY,
+            base_url=base_url,
+            temperature=0.2,
+            max_tokens=4096,
+            max_retries=2,
+            timeout=60.0,
+        )
+    return ChatOpenAI(model="deepseek-chat", api_key="dummy", temperature=0.2, max_tokens=4096)
 
 
 def _create_default_critic_llm() -> Any:
     """Creates configured Critic LLM with temperature=0.0 for zero-variance auditing."""
+    if settings.FAST_LLM_PROVIDER == "gemini" or settings.all_gemini_keys:
+        return global_rotator.create_chat_llm(
+            preferred_model=settings.FAST_LLM_MODEL,
+            temperature=0.0,
+            max_tokens=4096,
+        )
+
     from langchain_openai import ChatOpenAI
     if settings.DEEPSEEK_API_KEY:
         base_url = settings.DEEPSEEK_BASE_URL
@@ -702,18 +740,10 @@ def _create_default_critic_llm() -> Any:
             api_key=settings.DEEPSEEK_API_KEY,
             base_url=base_url,
             temperature=0.0,
-            max_tokens=1024,
-            max_retries=3,
+            max_retries=1,
+            timeout=40.0,
         )
-    if settings.GEMINI_API_KEY:
-        from langchain_google_genai import ChatGoogleGenerativeAI
-        return ChatGoogleGenerativeAI(
-            model="gemini-1.5-flash",
-            google_api_key=settings.GEMINI_API_KEY,
-            temperature=0.0,
-            max_output_tokens=1024,
-        )
-    return ChatOpenAI(model="deepseek-chat", api_key="dummy", temperature=0.0, max_tokens=1024)
+    return ChatOpenAI(model="deepseek-chat", api_key="dummy", temperature=0.0)
 
 
 def _infer_role_certifications_and_projects(
@@ -732,9 +762,9 @@ def _infer_role_certifications_and_projects(
             "phase1_certs": ["AWS Certified Data Analytics" if "aws" in tools_str.lower() else "Google Cloud Professional Data Engineer", "CompTIA Data+"],
             "phase2_certs": ["Databricks Certified Data Engineer Professional" if "databricks" in tools_str.lower() else "Associate Data Analyst (SQL & Python)"],
             "phase3_certs": ["TensorFlow Developer Certificate" if "deep" in role_lower or "ai" in role_lower else "Snowflake SnowPro Core Certified"],
-            "phase1_proj": [f"Feature Engineering & Data Validation Pipeline ({primary_tool})"],
-            "phase2_proj": [f"End-to-End Enterprise Analytics Platform for {target_role}"],
-            "phase3_proj": [f"Production Capstone: Scalable {target_role} System & Predictive Dashboard"],
+            "phase1_proj": [f"Xây dựng quy trình chuẩn hóa & kiểm thử dữ liệu ({primary_tool})"],
+            "phase2_proj": [f"Nền tảng phân tích dữ liệu doanh nghiệp End-to-End cho {target_role}"],
+            "phase3_proj": [f"Dự án Capstone: Hệ thống {target_role} mở rộng & Bảng điều khiển dự báo"],
         }
     # Security / Cybersecurity
     elif any(k in role_lower for k in ["security", "bảo mật", "an ninh", "cyber", "infosec"]) or target_soc.startswith("15-1212"):
@@ -742,9 +772,9 @@ def _infer_role_certifications_and_projects(
             "phase1_certs": ["CompTIA Security+", "Microsoft Certified: Security, Compliance, and Identity Fundamentals"],
             "phase2_certs": ["Certified Ethical Hacker (CEH)" if "penetration" in role_lower else "CompTIA CySA+ (Cybersecurity Analyst)"],
             "phase3_certs": ["Certified Information Systems Security Professional (CISSP) Associate"],
-            "phase1_proj": [f"Vulnerability Scanning & Hardening Audit ({primary_tool})"],
-            "phase2_proj": ["Automated SIEM Telemetry & Threat Intelligence System"],
-            "phase3_proj": [f"Enterprise Incident Response & Zero-Trust Architecture for {target_role}"],
+            "phase1_proj": [f"Kiểm toán lỗ hổng & gia cố bảo mật hệ thống ({primary_tool})"],
+            "phase2_proj": ["Hệ thống thu thập log SIEM & phân tích mối đe dọa tự động"],
+            "phase3_proj": [f"Kiến trúc Zero-Trust & Ứng cứu sự cố doanh nghiệp cho {target_role}"],
         }
     # Software Engineering / Web / Fullstack
     elif any(k in role_lower for k in ["developer", "software", "phần mềm", "backend", "frontend", "fullstack", "programmer"]) or target_soc.startswith("15-1252"):
@@ -752,9 +782,9 @@ def _infer_role_certifications_and_projects(
             "phase1_certs": ["Oracle Certified Professional" if "java" in tools_str.lower() else "Meta Professional Software Developer", "GitHub Actions / CI/CD Certification"],
             "phase2_certs": ["AWS Certified Developer - Associate", "HashiCorp Terraform Associate"],
             "phase3_certs": ["Certified Secure Software Lifecycle Professional (CSSLP)"],
-            "phase1_proj": [f"RESTful Microservice Architecture with Automated Testing ({primary_tool})"],
-            "phase2_proj": [f"High-Concurrency Distributed Backend System for {target_role}"],
-            "phase3_proj": [f"Production Capstone: Scalable Multi-Tenant {target_role} Platform"],
+            "phase1_proj": [f"Thiết kế kiến trúc Microservice RESTful kèm kiểm thử tự động ({primary_tool})"],
+            "phase2_proj": [f"Hệ thống Backend phân tán chịu tải cao cho {target_role}"],
+            "phase3_proj": [f"Dự án Capstone: Nền tảng {target_role} đa người dùng chuẩn sản xuất"],
         }
     # Cloud / DevOps / Infrastructure / SRE
     elif any(k in role_lower for k in ["cloud", "devops", "sre", "infrastructure", "đám mây", "hạ tầng", "system admin"]) or target_soc.startswith(("15-1242", "15-1243")):
@@ -762,9 +792,9 @@ def _infer_role_certifications_and_projects(
             "phase1_certs": ["AWS Certified Cloud Practitioner", "HashiCorp Terraform Associate"],
             "phase2_certs": ["AWS Certified Solutions Architect - Associate"],
             "phase3_certs": ["Certified Kubernetes Administrator (CKA)"],
-            "phase1_proj": [f"Infrastructure-as-Code & Automated Deployment Pipeline ({primary_tool})"],
-            "phase2_proj": ["Multi-Region Cloud Architecture with Telemetry & Observability"],
-            "phase3_proj": [f"Production Capstone: Resilient Cloud Infrastructure for {target_role}"],
+            "phase1_proj": [f"Triển khai Hạ tầng dưới dạng Mã (IaC) & CI/CD tự động ({primary_tool})"],
+            "phase2_proj": ["Kiến trúc Cloud đa vùng tích hợp giám sát Telemetry & Observability"],
+            "phase3_proj": [f"Dự án Capstone: Hạ tầng Cloud chịu lỗi cao cho {target_role}"],
         }
     # Generic / Professional default
     else:
@@ -791,13 +821,13 @@ def _create_fallback_roadmap(
     primary_tool = missing_tools[0] if missing_tools else target_role
 
     phase1 = RoadmapPhase(
-        phase_name="Phase 1: 30 Days - Defensive Foundation",
+        phase_name="Giai đoạn 1: 30 ngày - Nền tảng phòng thủ",
         duration_days=30,
-        objective=f"Master high-priority missing technical tools ({primary_tool}) and core workflows",
+        objective=f"Làm chủ công cụ kỹ thuật trọng tâm còn thiếu ({primary_tool}) và chuẩn hóa quy trình cốt lõi",
         action_items=[
-            f"Complete practical hands-on labs for {primary_tool}",
-            "Bridge foundational gaps in modern automated deployment pipelines",
-            "Establish Git-driven portfolio repository structure",
+            f"Hoàn thành các bài lab thực hành chuyên sâu với {primary_tool}",
+            "Lấp khoảng trống kiến thức nền tảng trong quy trình triển khai tự động hóa hiện đại",
+            "Thiết lập cấu trúc kho lưu trữ Portfolio chuẩn mực trên GitHub",
         ],
         recommended_certifications=role_meta["phase1_certs"],
         target_skills=defense_skills[:2] if len(defense_skills) >= 2 else defense_skills,
@@ -805,12 +835,12 @@ def _create_fallback_roadmap(
     )
 
     phase2 = RoadmapPhase(
-        phase_name="Phase 2: 60 Days - Practical Deepening",
+        phase_name="Giai đoạn 2: 60 ngày - Thực chiến chuyên sâu",
         duration_days=30,
-        objective=f"Build multi-component production workflows and deep technical defense skills for {target_role}",
+        objective=f"Xây dựng hệ thống nhiều thành phần chuẩn sản xuất và rèn luyện kỹ năng phòng thủ AI cho vị trí {target_role}",
         action_items=[
-            f"Design and deploy production-grade distributed architectures aligned with {target_role}",
-            "Implement automated observability, logging, and performance telemetry",
+            f"Thiết kế và triển khai kiến trúc phân tán bám sát tiêu chuẩn của {target_role}",
+            "Tích hợp hệ thống giám sát, ghi log và đo lường hiệu năng tự động",
         ],
         recommended_certifications=role_meta["phase2_certs"],
         target_skills=defense_skills,
@@ -818,12 +848,12 @@ def _create_fallback_roadmap(
     )
 
     phase3 = RoadmapPhase(
-        phase_name="Phase 3: 90 Days - Portfolio Mastery & Transition",
+        phase_name="Giai đoạn 3: 90 ngày - Hoàn thiện Portfolio & Chuyển dịch",
         duration_days=30,
-        objective=f"Finalize flagship capstone project and position for target role transition into {target_role}",
+        objective=f"Hoàn tất dự án Capstone chủ lực và định vị hồ sơ chuyển dịch sang {target_role}",
         action_items=[
-            f"Deliver public capstone demonstrating end-to-end {target_role} mastery",
-            "Optimize resume and technical portfolio targeting defense-oriented positions",
+            f"Xuất bản dự án Capstone công khai chứng minh năng lực toàn diện ở vị trí {target_role}",
+            "Tối ưu hóa CV và luyện phỏng vấn chuyên sâu theo các kỹ năng phòng thủ AI",
         ],
         recommended_certifications=role_meta["phase3_certs"],
         target_skills=defense_skills,
@@ -832,15 +862,15 @@ def _create_fallback_roadmap(
 
     mermaid_code = (
         "graph TD\n"
-        "    A[Phase 1: 30 Days - Defensive Foundation] --> B[Phase 2: 60 Days - Practical Deepening]\n"
-        "    B --> C[Phase 3: 90 Days - Portfolio Mastery & Transition]\n"
-        f"    C --> D[Ready for {target_role}]"
+        "    A[Giai đoạn 1: 30 ngày - Nền tảng phòng thủ] --> B[Giai đoạn 2: 60 ngày - Thực chiến chuyên sâu]\n"
+        "    B --> C[Giai đoạn 3: 90 ngày - Hoàn thiện Portfolio]\n"
+        f"    C --> D[Sẵn sàng cho {target_role}]"
     )
 
     return CopilotRoadmap(
         target_role=target_role,
         target_soc_code=target_soc,
-        executive_summary=f"Strategic 90-day transition roadmap guiding candidate into {target_role} with strong AI defense insulation.",
+        executive_summary=f"Lộ trình chuyển dịch chiến lược 90 ngày giúp ứng viên tiếp cận vững chắc vị trí {target_role} với mức độ bảo vệ cao trước làn sóng tự động hóa AI.",
         phases=[phase1, phase2, phase3],
         defense_skills_breakdown=defense_skills,
         mermaid_chart=mermaid_code,

@@ -18,6 +18,7 @@ from source.domain.entities.candidate import CandidateProfile
 from source.domain.entities.analysis import AnalysisResult
 from source.model.LLM_model.copilot.graph import build_copilot_graph
 from source.model.LLM_model.copilot.nodes import _create_default_reasoning_llm
+from source.infrastructure.llm.rotator import extract_content_text
 from source.infrastructure.logger import get_logger
 from langchain_core.messages import SystemMessage, HumanMessage
 
@@ -90,6 +91,7 @@ class LangGraphCopilotWorkflow(ICopilotWorkflow):
         suggested_soc = state_values.get("matched_soc_code")
         suggested_title = state_values.get("matched_title")
         match_confidence = state_values.get("match_confidence", 0.0)
+        is_fresher_mode = state_values.get("is_fresher_mode", False)
 
         elapsed_ms = (time.perf_counter() - start_time) * 1000
         logger.info(
@@ -104,6 +106,7 @@ class LangGraphCopilotWorkflow(ICopilotWorkflow):
             "suggested_soc_code": suggested_soc,
             "suggested_title": suggested_title,
             "match_confidence": match_confidence,
+            "is_fresher_mode": is_fresher_mode,
             "latency_ms": round(elapsed_ms, 2),
         }
 
@@ -112,6 +115,7 @@ class LangGraphCopilotWorkflow(ICopilotWorkflow):
         session_id: str,
         user_confirmed: bool = True,
         overrides: Optional[Dict[str, Any]] = None,
+        on_node_event: Optional[Any] = None,
     ) -> AnalysisResult:
         """
         Resumes Phase 2 execution with human feedback/overrides, proceeding through
@@ -133,9 +137,13 @@ class LangGraphCopilotWorkflow(ICopilotWorkflow):
 
         self.graph.update_state(config, update_payload, as_node="human_review_node")
 
-        # Resume execution until END
-        for _ in self.graph.stream(None, config=config):
-            pass
+        # Resume execution until END and forward live node events to callback
+        for event in self.graph.stream(None, config=config):
+            if on_node_event and callable(on_node_event):
+                try:
+                    on_node_event(event)
+                except Exception:
+                    pass
 
         snapshot = self.graph.get_state(config)
         final_analysis = snapshot.values.get("final_analysis") if snapshot else None
@@ -184,7 +192,7 @@ Hãy trả lời câu hỏi trực tiếp, chuyên nghiệp bằng tiếng Việ
         llm = _create_default_reasoning_llm()
         try:
             for chunk in llm.stream(messages):
-                token = chunk.content if hasattr(chunk, "content") else str(chunk)
+                token = extract_content_text(chunk)
                 if token:
                     yield token
         except Exception as e:

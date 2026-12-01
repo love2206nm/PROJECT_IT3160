@@ -41,6 +41,7 @@ class ICopilotWorkflow(Protocol):
         session_id: str,
         user_confirmed: bool = True,
         overrides: Optional[Dict[str, Any]] = None,
+        on_node_event: Optional[Any] = None,
     ) -> AnalysisResult:
         """
         Resumes execution from Phase 2 (post-HITL), computes risk, safe pivots,

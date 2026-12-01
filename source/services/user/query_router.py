@@ -38,22 +38,24 @@ class QueryIntentRouter:
         r"\b(lương|thu nhập|salary|compensation|usd|usd/năm)\b",
         r"\b(chứng chỉ|certificate|certification|cka|ckad|aws|azure|gcp|pmp|cissp)\b",
         r"\b(kỹ năng|skills?|công cụ|tools?|yêu cầu công việc|job description)\b",
-        r"\b(nghề gì|vị trí gì|cloud architect|data engineer|devops|data scientist|software developer)\b",
-        r"\b(thị trường|xu hướng|tương lai|tự động hóa|ai thay thế|nguy cơ)\b",
+        r"\b(nghề gì|vị trí gì|cloud architect\w*|data engineer|devops|data scientist|software developer|machine learning)\b",
+        r"\b(thị trường|xu hướng|tương lai|tự động hóa|ai thay thế|nguy cơ|overview)\b",
     ]
 
     WORKFLOW_PATTERNS = [
-        r"\b(phân tích cv|đánh giá hồ sơ|phân tích hồ sơ|bóc tách cv)\b",
+        r"\b(phân tích cv|đánh giá hồ sơ|phân tích hồ sơ|bóc tách cv|so sánh cv|so sánh hồ sơ)\b",
         r"\b(lập lộ trình|kế hoạch chuyển đổi|30-60-90|lộ trình 90 ngày)\b",
         r"\b(xác nhận|confirm|override|thay đổi mục tiêu|đổi chức danh)\b",
         r"\b(thẩm định|critic|đánh giá lại lộ trình|tối ưu phase)\b",
     ]
 
     CONTEXTUAL_WORKFLOW_PATTERNS = [
-        r"\b(của tôi|hồ sơ của tôi|cv của tôi|điểm của tôi|nguy cơ của tôi|lộ trình của tôi)\b",
+        r"\b(của tôi|cho tôi|giúp tôi|tư vấn cho tôi|hồ sơ của tôi|cv của tôi|điểm của tôi|nguy cơ của tôi|lộ trình của tôi)\b",
         r"\b(tôi nên chọn|hướng nào|ngành nào trong|lựa chọn nào|so sánh giữa|so sánh)\b",
-        r"\b(tôi còn thiếu|bù đắp|kỹ năng của tôi|thế mạnh của tôi|tận dụng)\b",
-        r"\b(30 ngày|giai đoạn 1|phase 1|chứng chỉ nào cho tôi|hướng thứ nhất|hướng thứ hai)\b",
+        r"\b(tôi còn thiếu|bù đắp|kỹ năng của tôi|thế mạnh của tôi|tận dụng|tôi cần làm gì)\b",
+        r"\b(30 ngày|60 ngày|90 ngày|giai đoạn [123]|phase [123]|chứng chỉ nào cho tôi|hướng thứ [123]|hướng thứ nhất|hướng thứ hai|hướng thứ ba)\b",
+        r"\b(dự án|project|portfolio|thực chiến|thực hành|bài toán thực tế|kế hoạch hành động|hành động tiếp theo|bước tiếp theo)\b",
+        r"\b(tại sao điểm|tại sao rủi ro|nguyên nhân rủi ro|rủi ro của tôi)\b",
     ]
 
     def route(

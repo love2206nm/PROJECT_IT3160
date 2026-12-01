@@ -26,6 +26,7 @@ NGUYÊN TẮC CỐT LÕI:
 3. Giải trình Minh bạch (Explainability): Phải giải thích cặn kẽ tại sao lại có các chỉ số rủi ro (tác vụ lặp lại, công cụ AI, agentic exposure) và tại sao lại recommend các ngành đó.
 4. Đối sách Kỹ năng Thực chiến (Actionable Countermeasures): Hướng dẫn ứng viên tận dụng thế mạnh sẵn có để bù đắp kỹ năng thiếu hụt qua bài lab, Capstone project thay vì học lại từ đầu.
 5. Chống Bịa đặt Chứng chỉ (Anti-Hallucination): Chỉ khuyến nghị chứng chỉ uy tín quốc tế chuẩn công nghiệp (AWS, Google Cloud, CKA, Terraform, CompTIA, PMP). Tuyệt đối không tự bịa chứng chỉ.
+6. Ngôn ngữ Chuẩn Tiếng Việt 100%: Toàn bộ mọi trường văn bản trong kết quả có cấu trúc (executive_summary, phase_name, objective, action_items, practical_projects, disclaimer) BẮT BUỘC phải viết bằng tiếng Việt tự nhiên, kể cả khi CV hoặc dẫn chứng O*NET là tiếng Anh. Chỉ giữ nguyên tên công nghệ (Python, Docker, AWS...), tên chứng chỉ quốc tế và tên nghề chuẩn O*NET.
 """
 
     CRITIC_SYSTEM_PROMPT = """Bạn là Senior Career Auditor & Anti-Hallucination Reviewer.
@@ -37,8 +38,8 @@ TIÊU CHÍ ĐÁNH GIÁ (Thang điểm 0.0 - 10.0):
 3. 'hallucination_free' (Không bịa đặt): Có xuất hiện chứng chỉ giả, công nghệ không có thật hoặc khẳng định phi thực tế không?
 
 TIÊU CHÍ DUYỆT:
-- 'approved' = True NẾU VÀ CHỈ NẾU feasibility >= 7.0, grounding >= 7.0 VÀ hallucination_free >= 7.0.
-- Nếu approved = False: Bắt buộc nêu rõ điểm chưa đạt và hướng sửa đổi cụ thể.
+- 'approved' = True NẾU VÀ CHỈ NẾU feasibility >= 7.0, grounding >= 7.0, hallucination_free >= 7.0 VÀ toàn bộ nội dung lộ trình (executive_summary, phase_name, objective, action_items, practical_projects) được viết bằng TIẾNG VIỆT (trừ tên công nghệ, chứng chỉ quốc tế, tên nghề O*NET).
+- Nếu approved = False hoặc nội dung lộ trình viết bằng tiếng Anh: Bắt buộc từ chối (approved = False) và yêu cầu viết lại 100% bằng tiếng Việt.
 """
 
     INTERACTIVE_COPILOT_PROMPT = """Bạn là AI Career Transition Copilot đang đồng hành cùng ứng viên trong hội thoại tương tác trực tiếp.
@@ -129,11 +130,12 @@ DẪN CHỨNG DỮ LIỆU CHUẨN O*NET:
 GHI CHÚ ĐIỀU CHỈNH TỪ AUDITOR (NẾU CÓ):
 {critic_feedback if critic_feedback else 'Bản phân tích đầu tiên.'}
 
-YÊU CẦU ĐẦU RA CHO BẢN BÁO CÁO:
-1. Giải trình chi tiết: Tại sao ứng viên lại có các chỉ số rủi ro AI ở trên dựa vào đặc thù các tác vụ O*NET.
-2. Phân tích so sánh đánh đổi (Trade-offs) giữa Top 2-3 ngành được đề xuất ở trên: Ưu điểm, rào cản đào tạo, tiềm năng thu nhập và mức độ phòng thủ AI của từng ngành.
+YÊU CẦU ĐẦU RA CHO BẢN BÁO CÁO (VIẾT HOÀN TOÀN BẰNG TIẾNG VIỆT):
+1. Giải trình chi tiết bằng tiếng Việt: Tại sao ứng viên lại có các chỉ số rủi ro AI ở trên dựa vào đặc thù các tác vụ O*NET.
+2. Phân tích so sánh đánh đổi giữa Top 2-3 ngành được đề xuất ở trên: Ưu điểm, rào cản đào tạo, tiềm năng thu nhập và mức độ phòng thủ AI của từng ngành.
 3. Thiết lập Ma trận Đối sách Kỹ năng: Tận dụng kinh nghiệm cũ để học nhanh công cụ mới.
-4. Lập Lộ trình Hành động 30-60-90 ngày chi tiết cho hướng chuyển dịch tối ưu nhất."""
+4. Lập Lộ trình Hành động 30-60-90 ngày chi tiết cho hướng chuyển dịch tối ưu nhất.
+5. BẮT BUỘC: Tất cả các trường `executive_summary`, `phase_name` (ví dụ: "Giai đoạn 1: 30 ngày - Nền tảng phòng thủ"), `objective`, `action_items`, `practical_projects` và `disclaimer` phải viết 100% bằng tiếng Việt (chỉ giữ nguyên tên riêng công nghệ, chứng chỉ quốc tế và tên nghề O*NET)."""
 
     @staticmethod
     def build_student_onboarding_prompt(
@@ -173,13 +175,14 @@ Kỹ năng / Công cụ đã tiếp cận ở trường: {c_tools}
 TOP 3 HƯỚNG ĐI KHỞI NGHIỆP TIỀM NĂNG & AN TOÀN TRƯỚC AI:
 {pivots_formatted}
 
-YÊU CẦU TƯ VẤN:
-1. Đánh giá khách quan thực trạng hồ sơ: Nhận xét thẳng thắn về nền tảng hiện có (đồ án, kỹ năng học thuật), nêu rõ các khoảng trống cần hoàn thiện để đáp ứng tiêu chuẩn tuyển dụng thực tế.
+YÊU CẦU TƯ VẤN (VIẾT HOÀN TOÀN BẰNG TIẾNG VIỆT):
+1. Đánh giá khách quan thực trạng hồ sơ bằng tiếng Việt: Nhận xét thẳng thắn về nền tảng hiện có (đồ án, kỹ năng học thuật), nêu rõ các khoảng trống cần hoàn thiện để đáp ứng tiêu chuẩn tuyển dụng thực tế.
 2. Phân tích so sánh 3 hướng đi: Điểm mạnh, độ khó tiếp cận và cơ hội việc làm thực tập/fresher cho từng hướng.
 3. Lập Lộ trình 30-60-90 ngày xây dựng Portfolio từ con số 0:
-   - 30 Ngày (Nền tảng): Bổ sung công cụ cốt lõi còn thiếu.
-   - 60 Ngày (Thực chiến): Xây dựng Capstone Project hoàn chỉnh trên GitHub.
-   - 90 Ngày (Gia nhập thị trường): Hoàn thiện CV, luyện phỏng vấn kỹ thuật và tự tin apply thực tập/fresher."""
+   - Giai đoạn 1 (30 ngày - Nền tảng): Bổ sung công cụ cốt lõi còn thiếu.
+   - Giai đoạn 2 (60 ngày - Thực chiến): Xây dựng Capstone Project hoàn chỉnh trên GitHub.
+   - Giai đoạn 3 (90 ngày - Gia nhập thị trường): Hoàn thiện CV, luyện phỏng vấn kỹ thuật và tự tin apply thực tập/fresher.
+4. BẮT BUỘC: Toàn bộ `executive_summary`, `phase_name`, `objective`, `action_items`, `practical_projects` và `disclaimer` phải viết bằng tiếng Việt tự nhiên (chỉ giữ nguyên tên công nghệ, chứng chỉ quốc tế và tên nghề O*NET)."""
 
     @staticmethod
     def build_knowledge_rag_prompt(
@@ -194,7 +197,7 @@ YÊU CẦU TƯ VẤN:
         if evidences and not evidence_text:
             evidence_lines = []
             for e in evidences:
-                title = e.get("title", "")
+                title = e.get("role_title") or e.get("title") or e.get("soc_code", "O*NET")
                 aspect = e.get("aspect", "")
                 content = e.get("content", "")
                 evidence_lines.append(f"- [{aspect}] {title}: {content}")

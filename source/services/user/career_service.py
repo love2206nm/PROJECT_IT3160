@@ -59,7 +59,12 @@ class UserCareerService:
             if model_file.exists():
                 try:
                     meta_df = self.onet_repo.get_metadata_dataframe()
-                    engine.load_model(model_file, metadata=meta_df if not meta_df.empty else None)
+                    feat_df = getattr(self.onet_repo, "feature_matrix_df_", None)
+                    engine.load_model(
+                        model_file,
+                        metadata=meta_df if not meta_df.empty else None,
+                        feature_matrix=feat_df if feat_df is not None and not feat_df.empty else None,
+                    )
                 except Exception as e:
                     logger.warning("Failed to load clustering model from '%s' (%s). Refitting...", model_file, e)
                     engine.fit()

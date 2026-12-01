@@ -4,7 +4,7 @@ Supports both Conversational Follow-up and Direct CV Attachment Analysis.
 """
 
 import json
-from typing import Optional
+from typing import Optional, Dict, Any
 from fastapi import APIRouter, Depends, Request, status
 from fastapi.responses import StreamingResponse
 
@@ -15,6 +15,36 @@ from source.infrastructure.logger import get_logger
 logger = get_logger(__name__)
 
 router = APIRouter()
+
+
+@router.get(
+    "/session/{session_id}",
+    status_code=status.HTTP_200_OK,
+    summary="Get Copilot Session Status & Summary",
+    description="Returns session metadata, active candidate profile, risk level, and conversation history.",
+)
+async def get_copilot_session_summary(
+    session_id: str,
+    advisor: CVAnalysisService = Depends(get_cv_analysis_service),
+) -> Dict[str, Any]:
+    """Retrieves session status, active candidate profile, and past chat history."""
+    session_data = advisor.get_session_data(session_id)
+    profile = session_data.get("candidate_profile")
+    analysis = session_data.get("final_analysis")
+    risk = session_data.get("risk_profile") or (analysis.risk_profile if analysis else None)
+    history = session_data.get("chat_history", [])
+    has_cv = bool(profile or analysis)
+
+    return {
+        "session_id": session_id,
+        "has_cv": has_cv,
+        "candidate_name": profile.full_name if profile else None,
+        "current_title": profile.current_title if profile else None,
+        "threat_score": risk.threat_score if risk else None,
+        "risk_level": risk.risk_level.value if (risk and hasattr(risk.risk_level, "value")) else (str(risk.risk_level) if risk else None),
+        "target_role": (analysis.roadmap.target_role if analysis and analysis.roadmap else None),
+        "chat_history": history,
+    }
 
 
 @router.post(

@@ -34,12 +34,12 @@ def get_logger(name: str) -> logging.Logger:
             datefmt="%Y-%m-%d %H:%M:%S",
         )
 
-        # 1. Console Stream Handler (Ensure UTF-8 for Vietnamese & Emojis on Windows)
+        # 1. Console Stream Handler
         if settings.LOG_TO_CONSOLE:
             stream = sys.stdout
             if hasattr(sys.stdout, "reconfigure"):
                 try:
-                    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+                    sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
                 except Exception:
                     pass
             console_handler = logging.StreamHandler(stream)
